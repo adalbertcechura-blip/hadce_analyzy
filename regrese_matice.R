@@ -7,6 +7,7 @@ library(vegan)
 library(GGally)
 library(corrplot)
 library(broom)
+library(gordi)
 
 # 1. PŘÍPRAVA DAT (Zkrácená verze importu z hlavního skriptu) -----------------
 
@@ -53,7 +54,11 @@ env_all <- env %>%
 
 write_csv(env_all, "data/env_all.csv") # Uložení pro další analýzy
 
+#===========================================================================
 # KORELAČNÍ MATICE A REDUKCE PROMĚNNÝCH -----------------------------------
+#===========================================================================
+
+env_all <- read_csv("data/env_all.csv")
 
 # 1. Klimatické proměnné (sloupce 13 až 88)
 
@@ -66,11 +71,205 @@ cor_mat[upper.tri(cor_mat, diag = TRUE)] <- NA
 write_csv2(as_tibble(cor_mat, rownames = "variable"), "Data/cor_klima_triangle.csv", na = "")
 write_csv2(as_tibble(cor_mat, rownames = "variable"), "Data/cor_klima_matrix.csv")
 
+names(env)
+
+
+to.cor_soil <- env_all |> select(c((108:118), "toc_tn", "toc", "kond"))
+
+soil_selected <- names(to.cor_soil)
+
+cor_mat <- round(cor(to.cor, use = "pairwise.complete.obs"), 3)
+
+cor_mat[upper.tri(cor_mat, diag = TRUE)] <- NA
+
+write_csv2(as_tibble(cor_mat, rownames = "variable"), "Data/cor_soil_triangle.csv", na = "")
+write_csv2(as_tibble(cor_mat, rownames = "variable"), "Data/cor_soil_matrix.csv")
 # Výběr proměnných pro regresní modely
-clima_selected <- c("bio1_mean_annual_temperature", 
-                    "bio2_mean_diurnal_range", "bio8_mean_temperature_wettest_quarter", "bio18_precipitation_warmest_quarter",
-                    "rsds_solar_radiation_mean", "fcf_frost_change_frequency", 
-                    "wind_wind_speed_mean")
+clima_selected <- c("bio1_mean_annual_temperature",
+                    "bio4_temperature_seasonality",
+                    "bio8_mean_temperature_wettest_quarter",
+                    "bio12_annual_precipitation",
+                    "bio18_precipitation_warmest_quarter",
+                    "gsp_growing_season_precipitation"
+)
+
+clima_selected_2 <- c("ai_aridity_index",
+                     "bio1_mean_annual_temperature",
+                     "bio2_mean_diurnal_range",
+                     "bio3_isothermality",
+                     "bio9_mean_temperature_driest_quarter",
+                     "cmi_climate_moisture_index_range",
+                     "fcf_frost_change_frequency",
+                     "hurs_relative_humidity_range",
+                     "lgd_longest_growth_duration",
+                     "pet_potential_evapotranspiration_min",
+                     "rsds_solar_radiation_mean",
+                     "rsds_solar_radiation_min",
+                     "rsds_solar_radiation_range")
+
+#===========================================================================
+# PCA vybraných klimatických proměnných
+#===========================================================================
+
+clima_rename <- c(
+  AI       = "ai_aridity_index",
+  bio1     = "bio1_mean_annual_temperature",
+  bio2     = "bio2_mean_diurnal_range",
+  bio3     = "bio3_isothermality",
+  bio9     = "bio9_mean_temperature_driest_quarter",
+  CMI_rng  = "cmi_climate_moisture_index_range",
+  FCF      = "fcf_frost_change_frequency",
+  HURS_rng   = "hurs_relative_humidity_range",
+  LGD      = "lgd_longest_growth_duration",
+  PET_min  = "pet_potential_evapotranspiration_min",
+  RSDS_mean = "rsds_solar_radiation_mean",
+  RSDS_min  = "rsds_solar_radiation_min",
+  RSDS_rng  = "rsds_solar_radiation_range"
+)
+
+env_clima_clean <- env_all |> 
+  drop_na(all_of(unname(clima_rename))) |> 
+  mutate(site = as.factor(site), region = as.factor(region))
+
+clima <- env_clima_clean |> 
+  select(all_of(clima_rename))
+
+# 2. Výpočet PCA
+pca_clima_res <- rda(clima, scale = TRUE)
+
+# --- GRAF A: PC1 vs. PC2 ---
+g12_clima <- gordi_read(
+  m           = pca_clima_res,
+  env         = env_clima_clean,
+  choices     = c(1, 2),
+  scaling     = "sites",
+  correlation = TRUE
+) |> 
+  gordi_sites(colour = "region") |> 
+  gordi_cluster(
+    cluster = "region",                      
+    hull    = TRUE,
+    fill    = "region",
+    colour  = "region",
+    alpha   = 0.25
+  ) |> 
+  gordi_species(
+    label  = TRUE,
+    colour = "darkred",
+    size   = 3.5,
+    repel = TRUE
+  )
+
+# --- GRAF B: PC1 vs. PC3 ---
+g13_clima <- gordi_read(
+  m           = pca_clima_res,
+  env         = env_clima_clean,
+  choices     = c(1, 3),
+  scaling     = "sites",
+  correlation = TRUE
+) |> 
+  gordi_sites(colour = "region") |> 
+  gordi_cluster(
+    cluster = "region",
+    hull    = TRUE,
+    fill    = "region",
+    colour  = "region",
+    alpha   = 0.25
+  ) |> 
+  gordi_species(
+    label  = TRUE,
+    repel = TRUE,
+    colour = "darkred",
+    size   = 3.5
+  )
+
+pca_clima <- (g12_clima$plot + labs(title = "PCA climatic: PC1 vs. PC2")) +
+(g13_clima$plot + labs(title = "PCA climatic: PC1 vs. PC3")) +
+  plot_layout(guides = "collect")
+
+ggsave(pca_clima, filename = "plots/pca_clima.png", width = 12, height = 6, dpi = 300)
+#=======================================================================
+# PCA vybraných půdních proměnných
+#=======================================================================
+
+soil_rename <- c(
+  P    = "ppo43_miii",
+  Ca   = "ca_miii",
+  Mg   = "mg_miii",
+  Fe   = "fe_miii",
+  Mn   = "mn_miii",
+  Cu   = "cu_miii",
+  Cr   = "cr_miii",
+  Ni   = "ni_miii",
+  Co   = "co_miii",
+  Al   = "al_miii",
+  pH   = "s_ph_h2o",
+  TOC_TN   = "toc_tn",
+  TOC  = "toc",
+  Cond = "kond"
+)
+
+env_soil_clean <- env_all |> 
+  drop_na(all_of(unname(soil_rename))) |> 
+  mutate(site = as.factor(site), region = as.factor(region))
+
+soil <- env_soil_clean |> 
+  select(all_of(soil_rename))
+
+# 2. Výpočet PCA
+pca_soil_res <- rda(soil, scale = TRUE)
+
+# --- GRAF A: PC1 vs. PC2 ---
+g12_soil <- gordi_read(
+  m           = pca_soil_res,
+  env         = env_soil_clean,
+  choices     = c(1, 2),
+  scaling     = "sites",
+  correlation = TRUE
+) |> 
+  gordi_sites(colour = "region") |> 
+  gordi_cluster(
+    cluster = "region",                      
+    hull    = TRUE,
+    fill    = "region",
+    colour  = "region",
+    alpha   = 0.25
+  ) |> 
+  gordi_species(
+    label  = TRUE,
+    repel = TRUE,
+    colour = "darkred",
+    size   = 3.5
+  )
+
+# --- GRAF B: PC1 vs. PC3 ---
+g13_soil <- gordi_read(
+  m           = pca_soil_res,
+  env         = env_soil_clean,
+  choices     = c(1, 3),
+  scaling     = "sites",
+  correlation = TRUE
+) |> 
+  gordi_sites(colour = "region") |> 
+  gordi_cluster(
+    cluster = "region",
+    hull    = TRUE,
+    fill    = "region",
+    colour  = "region",
+    alpha   = 0.25
+  ) |> 
+  gordi_species(
+    label  = TRUE,
+    repel = TRUE,
+    colour = "darkred",
+    size   = 3.5
+  )
+
+pca_soil <- (g12_soil$plot + labs(title = "PCA soil: PC1 vs. PC2")) +
+(g13_soil$plot + labs(title = "PCA soil: PC1 vs. PC3")) +
+  plot_layout(guides = "collect")
+
+ggsave(pca_soil, filename = "plots/pca_soil.png", width = 12, height = 6, dpi = 300)
 
 # Funkce pro korelační matici
 panel.cor <- function(x, y, method= "pearson", digits=2, cex.cor=5, no.col=FALSE) {
@@ -120,14 +319,14 @@ panel.smooth <- function (x, y, col=par("col"), bg=NA, pch=par("pch"),
 
 final_cor <- env_all |> 
   select(
-    all_of(clima_selected), 
+    all_of(clima_selected_2), 
     toc_tn, n_spec_total, cov_spec_total, prop_n_spec, prop_cov_spec, 
-    s_ph_h2o, altitude, richness_all
+    s_ph_h2o, altitude, richness_all, heat_load
   ) |> 
-  set_names(c(
-    "bio1", "bio2", "bio8", "bio18", "rsds", "fcf", "wind", 
+  set_names(c("ai",
+    "bio1","bio_2","bio3", "bio09", "cmi", "fcf", "hurs", "lgd", "pet", "rsds_mean", "rsds_min", "rsds_range",
     "toc_tn", "n_spec", "cov_spec", "p_n_spec", "p_cov_spec", 
-    "pH", "altitude", "richness"
+    "pH", "altitude", "richness", "heat_load"
   ))
 
 png("plots/cor_full.png", width = 8000, height = 8000, res = 300)

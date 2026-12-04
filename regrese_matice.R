@@ -8,6 +8,7 @@ library(GGally)
 library(corrplot)
 library(broom)
 library(gordi)
+library(patchwork)
 
 # 1. PŘÍPRAVA DAT (Zkrácená verze importu z hlavního skriptu) -----------------
 
@@ -142,7 +143,7 @@ g12_clima <- gordi_read(
   m           = pca_clima_res,
   env         = env_clima_clean,
   choices     = c(1, 2),
-  scaling     = "sites",
+  scaling     = "species",
   correlation = TRUE
 ) |> 
   gordi_sites(colour = "region") |> 
@@ -165,7 +166,7 @@ g13_clima <- gordi_read(
   m           = pca_clima_res,
   env         = env_clima_clean,
   choices     = c(1, 3),
-  scaling     = "sites",
+  scaling     = "species",
   correlation = TRUE
 ) |> 
   gordi_sites(colour = "region") |> 
@@ -224,7 +225,7 @@ g12_soil <- gordi_read(
   m           = pca_soil_res,
   env         = env_soil_clean,
   choices     = c(1, 2),
-  scaling     = "sites",
+  scaling     = "species",
   correlation = TRUE
 ) |> 
   gordi_sites(colour = "region") |> 
@@ -247,7 +248,7 @@ g13_soil <- gordi_read(
   m           = pca_soil_res,
   env         = env_soil_clean,
   choices     = c(1, 3),
-  scaling     = "sites",
+  scaling     = "species",
   correlation = TRUE
 ) |> 
   gordi_sites(colour = "region") |> 

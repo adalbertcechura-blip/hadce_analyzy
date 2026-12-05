@@ -111,6 +111,7 @@ clima_selected_2 <- c("ai_aridity_index",
 #===========================================================================
 # PCA vybraných klimatických proměnných
 #===========================================================================
+unique_colours <- unname(palette.colors(n = 30, palette = "Polychrome 36"))
 
 clima_rename <- c(
   AI       = "ai_aridity_index",
@@ -138,6 +139,8 @@ clima <- env_clima_clean |>
 # 2. Výpočet PCA
 pca_clima_res <- rda(clima, scale = TRUE)
 
+options(ggrepel.max.overlaps = Inf)
+
 # --- GRAF A: PC1 vs. PC2 ---
 g12_clima <- gordi_read(
   m           = pca_clima_res,
@@ -146,14 +149,15 @@ g12_clima <- gordi_read(
   scaling     = "species",
   correlation = TRUE
 ) |> 
-  gordi_sites(colour = "region") |> 
+  gordi_sites(colour = "region") |>
   gordi_cluster(
     cluster = "region",                      
-    hull    = TRUE,
+    spider  = TRUE,
     fill    = "region",
     colour  = "region",
     alpha   = 0.25
   ) |> 
+  gordi_cluster(cluster = "site", label = TRUE, hull = FALSE, repel = TRUE, alpha = 0.25) 
   gordi_species(
     label  = TRUE,
     colour = "darkred",
@@ -169,14 +173,15 @@ g13_clima <- gordi_read(
   scaling     = "species",
   correlation = TRUE
 ) |> 
-  gordi_sites(colour = "region") |> 
+  gordi_sites(colour = "region") |>
   gordi_cluster(
     cluster = "region",
-    hull    = TRUE,
+    spider  = TRUE,
     fill    = "region",
     colour  = "region",
     alpha   = 0.25
   ) |> 
+  gordi_cluster(cluster = "site", label = TRUE, hull = FALSE, repel = TRUE, alpha = 0.25) 
   gordi_species(
     label  = TRUE,
     repel = TRUE,
@@ -228,10 +233,14 @@ g12_soil <- gordi_read(
   scaling     = "species",
   correlation = TRUE
 ) |> 
-  gordi_sites(colour = "region") |> 
+  gordi_sites(colour = "site") |>
+    gordi_colour(
+    what   = "sites",
+    values = unique_colours
+  ) |>
   gordi_cluster(
     cluster = "region",                      
-    hull    = TRUE,
+    spider  = TRUE,
     fill    = "region",
     colour  = "region",
     alpha   = 0.25
@@ -251,10 +260,14 @@ g13_soil <- gordi_read(
   scaling     = "species",
   correlation = TRUE
 ) |> 
-  gordi_sites(colour = "region") |> 
+  gordi_sites(colour = "site") |>
+    gordi_colour(
+    what   = "sites",
+    values = unique_colours
+  ) |>
   gordi_cluster(
     cluster = "region",
-    hull    = TRUE,
+    spider  = TRUE,
     fill    = "region",
     colour  = "region",
     alpha   = 0.25
@@ -266,11 +279,22 @@ g13_soil <- gordi_read(
     size   = 3.5
   )
 
+
 pca_soil <- (g12_soil$plot + labs(title = "PCA soil: PC1 vs. PC2")) +
 (g13_soil$plot + labs(title = "PCA soil: PC1 vs. PC3")) +
   plot_layout(guides = "collect")
 
 ggsave(pca_soil, filename = "plots/pca_soil.png", width = 12, height = 6, dpi = 300)
+
+
+
+
+
+
+
+
+
+
 
 # Funkce pro korelační matici
 panel.cor <- function(x, y, method= "pearson", digits=2, cex.cor=5, no.col=FALSE) {
